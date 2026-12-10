@@ -69,6 +69,14 @@ function sheetXml(sheet) {
     }
     data += `<row r="${r + 1}"${r === 0 ? ' ht="30" customHeight="1"' : ''}>${cells}</row>`;
   });
+  // صفوف فارغة قابلة للكتابة (حتى لا نعتمد على نمط العمود الافتراضي)
+  if (inputCols.size) {
+    for (let r = rows.length; r < lastRow; r++) {
+      let cells = '';
+      for (let c = 0; c < ncols; c++) if (inputCols.has(c)) cells += `<c r="${colName(c)}${r + 1}" s="${STYLE.INPUT}"/>`;
+      data += `<row r="${r + 1}">${cells}</row>`;
+    }
+  }
 
   const views =
     `<sheetViews><sheetView rightToLeft="1" workbookViewId="0"${sheet.hidden ? '' : ' tabSelected="1"'}>` +

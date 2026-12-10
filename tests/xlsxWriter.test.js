@@ -51,3 +51,14 @@ describe('كاتب ملفات Excel', () => {
     expect(colName(26)).toBe('AA');
   });
 });
+
+describe('الصفوف الفارغة في القالب', () => {
+  it('تُكتب خلايا فارغة غير مقفلة حتى maxRows', () => {
+    const files = unzipSync(buildXlsx([{ name: 'S', rows: [['a', 'b']], inputCols: [0], protect: true, maxRows: 5 }]));
+    const xml = strFromU8(files['xl/worksheets/sheet1.xml']);
+    expect(xml).toContain('<c r="A5" s="2"/>');
+    expect(xml).not.toContain('<c r="B5"');
+    const wb = XLSX.read(buildXlsx([{ name: 'S', rows: [['a', 'b']], inputCols: [0], protect: true, maxRows: 5 }]), { type: 'array' });
+    expect(XLSX.utils.sheet_to_json(wb.Sheets.S, { header: 1, blankrows: false })).toEqual([['a', 'b']]);
+  });
+});

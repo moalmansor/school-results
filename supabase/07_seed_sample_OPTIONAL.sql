@@ -57,7 +57,7 @@ begin
       -- نصف السنة ونهاية السنة
       if rec.marks is not null then
         insert into public.results (enrollment_id, term_id, subject_id, mark, absent)
-        values (eid, t1, subj.id, least(subj.max_mark, rec.marks[i] + 5), false),
+        values (eid, t1, subj.id, case when rec.marks[i] < 0 then 60 else least(subj.max_mark, rec.marks[i] + 5) end, false),
                (eid, t2, subj.id, case when rec.marks[i] < 0 then null else rec.marks[i] end, rec.marks[i] < 0);
       else
         insert into public.results (enrollment_id, term_id, subject_id, grade_text)
