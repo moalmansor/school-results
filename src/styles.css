@@ -155,8 +155,13 @@ textarea { min-height: 80px; }
 .result-comp { color: var(--warn); }
 .mark-fail { color: var(--bad); font-weight: 700; }
 .note-box { background: #fafbfa; border-inline-start: 4px solid var(--primary); padding: 0.6rem 0.9rem; border-radius: 8px; margin-top: 0.8rem; }
-.footer { text-align: center; padding: 1.5rem 1rem 2rem; font-size: 0.85rem; color: var(--muted); }
+.footer { text-align: center; padding: 1.5rem 1rem 0.5rem; font-size: 0.85rem; color: var(--muted); }
 .footer a { color: var(--muted); }
+
+/* سطر الحقوق أسفل كل الصفحات */
+.credits { text-align: center; padding: 1rem 1rem 1.5rem; font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--border); margin-top: 1rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.6rem; }
+.credits strong { color: var(--text); font-weight: 600; }
+@media (max-width: 600px) { .credits .sep { display: none; } .credits span { width: 100%; } }
 
 /* بطاقات الرموز */
 .slips { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0.8rem; }
