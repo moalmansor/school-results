@@ -42,6 +42,7 @@ export async function render(el, params) {
           <div class="url">${esc(base)}</div>
         </div>
         <img class="qr" src="${qr}" alt="QR">
+        <div class="slip-note">تنبيه: النتيجة المعروضة على الموقع لا تُعدّ وثيقة رسمية.<br>يرجى مراجعة المدرسة لاستلام النتيجة الرسمية.</div>
       </div>`;
     }),
   );
