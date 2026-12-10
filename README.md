@@ -157,6 +157,7 @@
 
 | المشكلة | الحل |
 |---|---|
+| صفحة 404 و Actions يقول: `Branch "main" is not allowed to deploy to github-pages due to environment protection rules` | افتح Settings ← Environments ← github-pages ← Deployment branches and tags، واختر No restriction أو أضف قاعدة للفرع `main`، ثم أعد تشغيل النشر من Actions. |
 | الموقع يقول "لم يتم ضبط إعدادات الاتصال" | تأكد من الخطوة 7 (الأسماء بالضبط) ثم أعد تشغيل النشر من Actions. |
 | "هذا الحساب ليس مشرفاً" | شغّل `06_make_admin.sql` بالبريد الصحيح. |
 | رابط استعادة كلمة المرور لا يعمل | تأكد من Site URL و Redirect URLs في الخطوة 5. |
