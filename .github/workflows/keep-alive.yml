@@ -1,0 +1,29 @@
+# إبقاء مشروع Supabase المجاني نشطاً: استدعاء دالة ping كل 3 أيام
+name: Keep Supabase alive
+
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call ping()
+        env:
+          URL: ${{ secrets.VITE_SUPABASE_URL }}
+          KEY: ${{ secrets.VITE_SUPABASE_KEY }}
+        run: |
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then echo "::error::Secrets missing"; exit 1; fi
+          AUTH=()
+          # المفتاح القديم anon (JWT) يُرسل أيضاً في ترويسة Authorization
+          case "$KEY" in eyJ*) AUTH=(-H "Authorization: Bearer $KEY") ;; esac
+          code=$(curl -sS -o response.json -w '%{http_code}' -X POST "${URL%/}/rest/v1/rpc/ping" \
+            -H "apikey: $KEY" "${AUTH[@]}" -H "Content-Type: application/json" -d '{}')
+          echo "HTTP $code"
+          grep -o '"ok": *true' response.json || { cat response.json; exit 1; }
+          [ "$code" = "200" ]
