@@ -159,7 +159,14 @@ textarea { min-height: 80px; }
 .footer a { color: var(--muted); }
 
 /* تنبيه: ليست وثيقة رسمية (يظهر على الشاشة وفي الطباعة) */
-.official-note { color: var(--bad); font-weight: 700; margin: 0.7rem 0 0; font-size: 0.95rem; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.official-note {
+  color: var(--bad); background: var(--bad-bg); border: 2px solid #f1b6b3; border-radius: var(--radius);
+  font-weight: 800; font-size: 1.25rem; line-height: 1.5; text-align: center;
+  padding: 0.8rem 1rem; margin: 0 0 1rem;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+@media (max-width: 600px) { .official-note { font-size: 1.1rem; } }
+@media print { .official-note { border-color: var(--bad); break-inside: avoid; } }
 
 /* سطر الحقوق أسفل كل الصفحات */
 .credits { text-align: center; padding: 1rem 1rem 1.5rem; font-size: 0.85rem; color: var(--muted); border-top: 1px solid var(--border); margin-top: 1rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.25rem 0.6rem; }
