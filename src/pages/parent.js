@@ -251,7 +251,9 @@ function renderResult(data) {
         <button class="btn btn-light" id="save" type="button">⭐ حفظ في قائمة أبنائي</button>
         <button class="btn btn-light" id="print" type="button">🖨️ طباعة</button>
       </div>
-    </div></div>`;
+    </div>
+    <p class="official-note" role="note">تنبيه: هذه الوثيقة لا تُعدّ وثيقة رسمية.</p>
+    </div>`;
   for (const y of data.years) {
     html += `<h2 style="margin:1.2rem 0 .6rem">${esc(gradeName(y.grade))}${y.section ? ` — شعبة ${esc(y.section)}` : ''} <span class="muted small">· السنة الدراسية <bdi dir="ltr">${esc(y.year)}</bdi></span></h2>`;
     for (const t of y.terms) html += termCard(t, y, rules);
