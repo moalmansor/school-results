@@ -109,6 +109,9 @@ textarea { min-height: 80px; }
 .table input, .table select { min-height: 34px; padding: 0.2em 0.4em; }
 .table input.mark { width: 80px; text-align: center; }
 .table tr.changed td { background: #fffbe6; }
+/* خلايا الأزرار داخل الجداول: تبقى خلية جدول عادية */
+.table td.actions { display: table-cell; white-space: nowrap; }
+.table td.actions > * { margin: 2px; }
 .table .cell-err { border-color: var(--bad) !important; background: var(--bad-bg); }
 
 /* رأس الإدارة */

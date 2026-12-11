@@ -1,10 +1,11 @@
-// استيراد الطلاب من Excel وإضافة طالب يدوياً
+// صفحة الطلاب: قائمة الطلاب، الاستيراد من Excel، وإضافة طالب يدوياً
 import { supabase } from '../../lib/supabase.js';
 import { ref, fetchAll, uniqueCodes } from '../../lib/db.js';
 import { GRADES, gradeName } from '../../lib/arabic.js';
 import { validateStudentRows } from '../../lib/validate.js';
 import { esc, toast, errorText, busy, pickFile, errorReport, options, $ } from '../../lib/ui.js';
 import { noYearsMessage } from './common.js';
+import { mountStudentsTable } from './studentsTable.js';
 
 async function loadExisting() {
   const rows = await fetchAll(() =>
@@ -41,6 +42,11 @@ export async function render(el) {
   el.innerHTML = `
     <h1>👨‍🎓 الطلاب</h1>
     <section class="card">
+      <h2>📋 قائمة الطلاب</h2>
+      <div id="students-table"></div>
+    </section>
+
+    <section class="card">
       <h2>استيراد الطلاب من Excel</h2>
       <ol>
         <li>نزّل القالب الجاهز.</li>
@@ -64,8 +70,10 @@ export async function render(el) {
         <div class="field"><label>رقم الطالب (اختياري)</label><input id="m-number" type="text" class="ltr"></div>
         <div class="field"><button class="btn" id="m-add">➕ إضافة</button></div>
       </div>
-      <p class="muted small">لتعديل حالة طالب أو تغيير رمزه أو حذفه استخدم البحث في <a href="#/admin">لوحة التحكم</a>.</p>
+      <p class="muted small">لتعديل بيانات طالب أو حالته أو رمزه أو حذفه استخدم "قائمة الطلاب" أعلاه.</p>
     </section>`;
+
+  const table = mountStudentsTable($('#students-table'));
 
   $('#tpl').onclick = async () => {
     const { downloadStudentsTemplate } = await import('../../lib/excel.js');
@@ -101,6 +109,7 @@ export async function render(el) {
             const n = await saveStudents(valid);
             report.innerHTML = `<div class="alert alert-ok">✅ تم حفظ ${n} طالب وتوليد رموزهم. <a href="#/admin/codes">اذهب إلى صفحة الرموز لطباعة البطاقات</a>.</div>`;
             toast(`تم حفظ ${n} طالب`);
+            table.reload();
           } catch (err) {
             toast(errorText(err), 'error');
           }
@@ -124,6 +133,7 @@ export async function render(el) {
       try {
         await saveStudents(valid);
         toast(`تمت إضافة ${valid[0].full_name}`);
+        table.reload();
         $('#m-name').value = '';
         $('#m-number').value = '';
       } catch (err) {
