@@ -67,7 +67,7 @@ export async function render(el) {
         <div class="field"><label>الصف</label><select id="m-grade">${options(GRADES.map((g) => ({ id: g, name: gradeName(g) })), 1)}</select></div>
         <div class="field"><label>الشعبة</label><select id="m-section"><option value="">بدون</option>${options(sections, '')}</select></div>
         <div class="field"><label>السنة الدراسية</label><select id="m-year">${options(ref.years, ref.currentYear?.id)}</select></div>
-        <div class="field"><label>رقم الطالب (اختياري)</label><input id="m-number" type="text" class="ltr"></div>
+        <div class="field"><label>رقم الطالب (يُعطى تلقائياً إذا تُرك فارغاً)</label><input id="m-number" type="text" class="ltr"></div>
         <div class="field"><button class="btn" id="m-add">➕ إضافة</button></div>
       </div>
       <p class="muted small">لتعديل بيانات طالب أو حالته أو رمزه أو حذفه استخدم "قائمة الطلاب" أعلاه.</p>

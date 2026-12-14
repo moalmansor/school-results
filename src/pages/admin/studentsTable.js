@@ -185,6 +185,10 @@ export function mountStudentsTable(box) {
         return toast('اسم الطالب لا يمكن أن يكون فارغاً', 'error');
       }
       const number = toWesternDigits(v('student_number')) || null;
+      if (!number && e.student.student_number) {
+        $('[data-f="student_number"]', tr).classList.add('cell-err');
+        return toast('رقم الطالب لا يمكن أن يكون فارغاً. يمكنك تغييره إلى رقم آخر غير مكرر.', 'error');
+      }
       const s = { full_name: name, student_number: number, status: v('status') };
       if (s.full_name !== e.student.full_name || s.student_number !== (e.student.student_number || null) || s.status !== e.student.status)
         studentUpdates.push({ e, s });

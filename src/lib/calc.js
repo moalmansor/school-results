@@ -119,3 +119,38 @@ export function parseMarkCell(value, mode, max = 100) {
   }
   return { mark: Math.round(num * 100) / 100 };
 }
+
+/**
+ * تجميع امتحانات المجموعة الواحدة (مثل: الفصل الأول ← 3 امتحانات) في جدول واحد.
+ * المعدل لكل مادة = متوسط الامتحانات المُدخلة (الغائب = صفر، والفارغ لا يُحسب).
+ * لا يحدد نجاحاً أو رسوباً: يعرض الدرجات كما هي.
+ * @param terms [{label, mode, subjects:[{name,max,mark,grade,absent}]}]
+ */
+export function groupExams(terms, withAverage = true) {
+  const mode = terms.some((t) => t.mode === 'descriptive') ? 'descriptive' : 'numeric';
+  const order = [];
+  const byName = new Map();
+  terms.forEach((t, i) => {
+    for (const s of t.subjects || []) {
+      if (!byName.has(s.name)) {
+        byName.set(s.name, { name: s.name, max: s.max, cells: terms.map(() => null) });
+        order.push(s.name);
+      }
+      const row = byName.get(s.name);
+      if (s.max !== undefined && s.max !== null) row.max = s.max;
+      const has = s.absent || (mode === 'descriptive' ? !!s.grade : s.mark !== null && s.mark !== undefined && s.mark !== '');
+      row.cells[i] = has ? { mark: s.mark ?? null, grade: s.grade ?? null, absent: !!s.absent } : null;
+    }
+  });
+  const showAverage = withAverage && mode === 'numeric';
+  const rows = order.map((n) => {
+    const row = byName.get(n);
+    if (showAverage) {
+      const vals = row.cells.filter(Boolean).map((c) => (c.absent ? 0 : Number(c.mark)));
+      row.count = vals.length;
+      row.average = vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 100) / 100 : null;
+    }
+    return row;
+  });
+  return { mode, showAverage, rows };
+}
