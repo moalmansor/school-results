@@ -291,13 +291,14 @@ function finalCard(year, rules) {
   return `<section class="card term-card final-card">
     <h3><span>🏁 النتيجة النهائية</span></h3>
     <div class="table-wrap"><table class="table">
-      <thead><tr><th>المادة</th><th class="c">معدل الفصل الأول</th><th class="c">نصف السنة</th><th class="c">معدل الفصل الثاني</th>
-        <th class="c">السعي السنوي</th><th class="c">الامتحان النهائي</th><th class="c">الدرجة النهائية</th><th class="c">النتيجة</th></tr></thead>
+      <thead><tr><th>المادة</th><th class="c">الدرجة النهائية</th><th class="c">النتيجة</th><th class="c">معدل الفصل الأول</th><th class="c">نصف السنة</th><th class="c">معدل الفصل الثاني</th>
+        <th class="c">السعي السنوي</th><th class="c">الامتحان النهائي</th></tr></thead>
       <tbody>${f.rows
         .map(
-          (r) => `<tr><td>${esc(r.name)}</td><td class="c num">${n(r.s1)}</td><td class="c num">${n(r.mid)}</td><td class="c num">${n(r.s2)}</td>
-          <td class="c num">${n(r.yearly)}</td><td class="c num">${n(r.finalExam)}${r.tryNo > 1 ? `<div class="muted small">المحاولة ${r.tryNo === 2 ? 'الثانية' : 'الثالثة'}</div>` : ''}</td>
-          <td class="c num ${r.state === 'fail' ? 'mark-fail' : ''}"><strong>${n(r.total)}</strong></td><td class="c">${stateBadge(r.state)}</td></tr>`,
+          (r) => `<tr><td>${esc(r.name)}</td>
+          <td class="c num ${r.state === 'fail' ? 'mark-fail' : ''}"><strong>${n(r.total)}</strong></td><td class="c">${stateBadge(r.state)}</td>
+          <td class="c num">${n(r.s1)}</td><td class="c num">${n(r.mid)}</td><td class="c num">${n(r.s2)}</td>
+          <td class="c num">${n(r.yearly)}</td><td class="c num">${n(r.finalExam)}${r.tryNo > 1 ? `<div class="muted small">المحاولة ${r.tryNo === 2 ? 'الثانية' : 'الثالثة'}</div>` : ''}</td></tr>`,
         )
         .join('')}</tbody></table></div>
     <div class="summary">

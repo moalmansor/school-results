@@ -25,10 +25,11 @@ export function toast(message, type = 'ok', ms = 3500) {
 export function errorText(err) {
   if (!err) return 'حدث خطأ غير معروف';
   const m = String(err.message || err);
+  const all = `${m} ${err.details || ''}`;
   if (/Failed to fetch|NetworkError|network/i.test(m)) return 'تعذّر الاتصال بالخادم. تحقق من الإنترنت وحاول مرة أخرى.';
   if (/duplicate key|unique/i.test(m)) {
-    if (/code/.test(m)) return 'الرمز مستخدم مسبقاً، حاول مرة أخرى.';
-    if (/student_number/.test(m)) return 'رقم الطالب مستخدم مسبقاً.';
+    if (/student_number|students_number/.test(all)) return 'رقم الطالب مستخدم مسبقاً لطالب آخر. اكتب رقماً غير مكرر.';
+    if (/\bcode\b|_code_/.test(all)) return 'الرمز مستخدم مسبقاً، حاول مرة أخرى.';
     return 'هذه القيمة موجودة مسبقاً (تكرار).';
   }
   if (/foreign key/i.test(m)) return 'لا يمكن الحذف لأن هناك بيانات مرتبطة به.';

@@ -2,7 +2,7 @@
 import { supabase } from '../../lib/supabase.js';
 import { ref, q, fetchAll, loadEnrollments, loadResults, subjectsForGrade, uniqueCodes, rulesFromSettings, toCalcSubject } from '../../lib/db.js';
 import { GRADES, gradeName } from '../../lib/arabic.js';
-import { summarizeTerm, mergeSecondRound, RESULT } from '../../lib/calc.js';
+import { summarizeTerm, mergeSecondRound, finalFromTerms, RESULT } from '../../lib/calc.js';
 import { esc, toast, errorText, busy, options, $, $$ } from '../../lib/ui.js';
 import { resultBadge } from './common.js';
 
@@ -38,7 +38,9 @@ export async function render(el) {
     const already = new Set((await fetchAll(() => supabase.from('enrollments').select('student_id').eq('year_id', toId).order('id'))).map((r) => r.student_id));
     const finalTerm = [...ref.terms].filter((t) => t.kind === 'final').sort((a, b) => b.sort_order - a.sort_order)[0];
     const secondTerm = ref.terms.find((t) => t.kind === 'second_round');
-    const termIds = [finalTerm?.id, secondTerm?.id].filter(Boolean);
+    // النظام الجديد: النتيجة النهائية من الفصلين ونصف السنة والامتحان النهائي
+    const partTerms = ref.terms.filter((t) => t.final_part);
+    const termIds = [finalTerm?.id, secondTerm?.id, ...partTerms.map((t) => t.id)].filter(Boolean);
     const res = source.length && termIds.length ? await loadResults(source.map((e) => e.id), termIds) : [];
     const rules = rulesFromSettings();
     const rows = [];
@@ -47,8 +49,21 @@ export async function render(el) {
       const mode = ref.modes[e.grade] || 'numeric';
       const subjects = subjectsForGrade(e.grade);
       let result = null;
-      if (finalTerm) {
-        const mine = res.filter((r) => r.enrollment_id === e.id);
+      const mine = res.filter((r) => r.enrollment_id === e.id);
+      const finalTries = partTerms.filter((t) => t.final_part === 'final').map((t) => t.id);
+      if (mode === 'numeric' && mine.some((r) => finalTries.includes(r.term_id))) {
+        // الطالب لديه درجات في الامتحان النهائي الجديد ← نستخدم النتيجة النهائية الجديدة
+        result = finalFromTerms(
+          partTerms.map((t) => ({
+            part: t.final_part,
+            subjects: subjects.map((s) => {
+              const r = mine.find((x) => x.term_id === t.id && x.subject_id === s.id);
+              return { name: s.name, max: s.max_mark, pass: s.pass_mark, mark: r ? r.mark : null, absent: !!r?.absent };
+            }),
+          })),
+          rules,
+        ).result;
+      } else if (finalTerm) {
         const ft = { mode, subjects: subjects.map((s) => toCalcSubject(s, mine.find((r) => r.term_id === finalTerm.id && r.subject_id === s.id))) };
         result = summarizeTerm(ft, rules).result;
         const sr = secondTerm ? mine.filter((r) => r.term_id === secondTerm.id) : [];
@@ -82,7 +97,7 @@ export async function render(el) {
         )
         .join('')}</tbody></table></div></div>`;
 
-    $('#go').onclick = (ev) =>
+    $('#go', list).onclick = (ev) =>
       busy(ev.currentTarget, async () => {
         const picks = $$('select[data-i]').map((s) => ({ r: rows[Number(s.dataset.i)], v: s.value }));
         const move = picks.filter((p) => p.v !== 'skip' && p.v !== 'graduate');

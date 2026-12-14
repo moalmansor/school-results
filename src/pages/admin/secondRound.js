@@ -147,7 +147,7 @@ export async function render(el) {
       inp.addEventListener('input', f);
       inp.addEventListener('change', f);
     });
-    $('#save').onclick = (ev) =>
+    $('#save', list).onclick = (ev) =>
       busy(ev.currentTarget, async () => {
         if ($$('.cell-err', list).length) return toast('صحّح الخانات الحمراء أولاً', 'error');
         const changed = $$('[data-changed="1"]', list);
