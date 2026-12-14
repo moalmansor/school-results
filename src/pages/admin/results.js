@@ -32,6 +32,7 @@ export async function render(el) {
   async function load(sel) {
     $('#report').innerHTML = '';
     const avgBtn = $('#avg');
+    if (!avgBtn) return; // الصفحة تغيّرت
     const group = sel.term && sel.term.group_name && sel.term.group_average ? groupTerms(sel.term) : null;
     avgBtn.hidden = !group;
     avgBtn.style.display = group ? '' : 'none';
@@ -190,8 +191,8 @@ function renderAverages(grid, ctx, terms, resRows) {
           )
           .join('')}</tbody></table></div>
     </div>`;
-  $('#avg-back').onclick = () => $('#sel-term')?.dispatchEvent(new Event('change'));
-  $('#avg-xlsx').onclick = async () => {
+  $('#avg-back', grid).onclick = () => $('#sel-term')?.dispatchEvent(new Event('change'));
+  $('#avg-xlsx', grid).onclick = async () => {
     const { exportSheets } = await import('../../lib/excel.js');
     const head = ['اسم الطالب', 'الشعبة', 'رقم الطالب'];
     for (const s of subjects) {
@@ -253,8 +254,8 @@ function renderFinal(grid, ctx, terms, resRows) {
           .join('')}</tbody></table></div>
       <p class="muted small">مرّر المؤشر فوق الدرجة لرؤية تفاصيلها، أو صدّر ملف Excel بالتفصيل.</p>
     </div>`;
-  $('#fin-back').onclick = () => $('#sel-term')?.dispatchEvent(new Event('change'));
-  $('#fin-xlsx').onclick = async () => {
+  $('#fin-back', grid).onclick = () => $('#sel-term')?.dispatchEvent(new Event('change'));
+  $('#fin-xlsx', grid).onclick = async () => {
     const { exportSheets } = await import('../../lib/excel.js');
     const parts = [['s1', 'معدل الفصل الأول'], ['mid', 'نصف السنة'], ['s2', 'معدل الفصل الثاني'], ['yearly', 'السعي السنوي'], ['finalExam', 'الامتحان النهائي'], ['total', 'الدرجة النهائية']];
     const head = ['اسم الطالب', 'الشعبة', 'رقم الطالب'];
@@ -337,7 +338,7 @@ function renderGrid(grid, ctx, pub) {
     inp.addEventListener('change', onChange);
   });
 
-  $('#save-grid').onclick = (ev) =>
+  $('#save-grid', grid).onclick = (ev) =>
     busy(ev.currentTarget, async () => {
       if ($$('.cell-err', grid).length) return toast('صحّح الخانات الحمراء أولاً', 'error');
       const changed = $$('[data-changed="1"]', grid);

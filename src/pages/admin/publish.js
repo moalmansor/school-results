@@ -33,13 +33,18 @@ export async function render(el) {
       return;
     }
     let rows = '';
+    // المحاولة الثانية والثالثة للامتحان النهائي اختيارية: لا يُشترط اكتمالها
+    const firstTry = ref.terms.find((t) => t.final_part === 'final');
+    const optional = (t) => t.kind === 'second_round' || (t.final_part === 'final' && firstTry && t.id !== firstTry.id);
     for (const g of gradesWithStudents) {
       ref.terms.forEach((t, i) => {
         const c = compMap.get(`${g}|${t.id}`) || { students: 0, complete: 0 };
         const p = pubMap.get(`${g}|${t.id}`);
         const published = p && p.published;
         const full = c.students > 0 && c.complete >= c.students;
-        const compText = t.kind === 'second_round'
+        const compText = t.kind !== 'second_round' && optional(t)
+          ? '<span class="muted small">اختيارية — للطلاب الذين يحتاجونها</span>'
+          : t.kind === 'second_round'
           ? c.students ? `${c.complete} / ${c.students} طالب` : '<span class="muted">لا توجد درجات</span>'
           : c.students ? `<span class="badge ${full ? 'badge-ok' : 'badge-warn'}">${c.complete} / ${c.students}</span>` : '<span class="muted">—</span>';
         rows += `<tr${i === 0 ? ' style="border-top:2px solid var(--border)"' : ''}>
@@ -66,9 +71,9 @@ export async function render(el) {
           const complete = Number(b.dataset.complete);
           const label = `${gradeName(g)} — ${t.name} — ${sel.year.name}`;
           if (publish) {
-            if (t.kind !== 'second_round' && students > 0 && complete < students) {
+            if (!optional(t) && students > 0 && complete < students) {
               if (!confirm(`⚠️ تنبيه: الدرجات غير مكتملة!\n${complete} طالب فقط من ${students} لديهم كل الدرجات.\nالطلاب الناقصة درجاتهم ستظهر نتيجتهم "غير مكتملة".\n\nهل تريد النشر رغم ذلك؟`)) return;
-            } else if (t.kind !== 'second_round' && students === 0) {
+            } else if (!optional(t) && students === 0) {
               if (!confirm('لا توجد درجات مسجلة لهذا الفصل. هل تريد النشر رغم ذلك؟')) return;
             } else if (!confirm(`نشر نتائج ${label} للأهل؟`)) return;
           } else if (!confirm(`إلغاء نشر ${label}؟ لن يتمكن الأهل من رؤيتها.`)) return;

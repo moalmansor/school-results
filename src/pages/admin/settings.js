@@ -75,7 +75,7 @@ export async function render(el) {
       <div class="field"><label>النوع</label><select id="new-term-kind">${options(Object.entries(KIND_LABELS).map(([id, name]) => ({ id, name })), 'regular')}</select></div>
       <div class="field"><label>المجموعة (اختياري)</label><input id="new-term-group" type="text" placeholder="مثال: الفصل الأول"></div>
       <div class="field"><label>عنوان العمود (اختياري)</label><input id="new-term-label" type="text" placeholder="مثال: الامتحان الأول"></div>
-      <div class="field"><label>الترتيب</label><input id="new-term-order" type="number" value="${ref.terms.length + 1}"></div>
+      <div class="field"><label>الترتيب</label><input id="new-term-order" type="number" value="${Math.max(0, ...ref.terms.map((t) => Number(t.sort_order) || 0)) + 1}"></div>
       <div class="field"><button class="btn" id="add-term">➕ إضافة فصل</button></div>
     </div>
   </section>`;
@@ -167,9 +167,7 @@ export async function render(el) {
         .insert({
           name,
           kind: $('#new-term-kind').value,
-          group_name: $('#new-term-group').value.trim() || null,
-          exam_label: $('#new-term-label').value.trim() || null,
-          group_average: false,
+          ...('group_name' in (ref.terms[0] || {}) ? { group_name: $('#new-term-group').value.trim() || null, exam_label: $('#new-term-label').value.trim() || null } : {}),
           sort_order: Number(toWesternDigits($('#new-term-order').value)) || 0,
         });
       if (error) return toast(errorText(error), 'error');
@@ -241,7 +239,7 @@ function renderTerms() {
     ${ref.terms
       .map(
         (t) => `<tr data-term="${t.id}">
-        <td><input type="text" data-f="name" value="${esc(t.name)}"></td>
+        <td><input type="text" data-f="name" value="${esc(t.name)}" style="min-width:250px"></td>
         <td><select data-f="kind">${options(kinds, t.kind)}</select></td>
         <td><input type="text" data-f="group_name" value="${esc(t.group_name || '')}" style="min-width:120px"></td>
         <td><input type="text" data-f="exam_label" value="${esc(t.exam_label || '')}" style="min-width:120px"></td>
@@ -258,12 +256,16 @@ function renderTerms() {
         const row = {
           name: $('[data-f=name]', tr).value.trim(),
           kind: $('[data-f=kind]', tr).value,
-          group_name: $('[data-f=group_name]', tr).value.trim() || null,
-          exam_label: $('[data-f=exam_label]', tr).value.trim() || null,
-          group_average: $('[data-f=group_average]', tr).checked,
-          final_part: $('[data-f=final_part]', tr).value || null,
           sort_order: Number(toWesternDigits($('[data-f=sort_order]', tr).value)) || 0,
         };
+        // هذه الأعمدة موجودة فقط بعد تشغيل ملفي التحديث 08 و 09
+        const t0 = ref.terms.find((x) => x.id === id) || {};
+        if ('group_name' in t0) {
+          row.group_name = $('[data-f=group_name]', tr).value.trim() || null;
+          row.exam_label = $('[data-f=exam_label]', tr).value.trim() || null;
+          row.group_average = $('[data-f=group_average]', tr).checked;
+        }
+        if ('final_part' in t0) row.final_part = $('[data-f=final_part]', tr).value || null;
         if (!row.name) return toast('اكتب اسم الفصل', 'error');
         const { error } = await supabase.from('terms').update(row).eq('id', id);
         if (error) return toast(errorText(error), 'error');
