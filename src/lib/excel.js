@@ -66,12 +66,22 @@ export function downloadStudentsTemplate({ years, sections, currentYear }) {
   downloadBlob(bytes, 'students-template.xlsx');
 }
 
+/** اسم إنكليزي قصير للامتحان في اسم الملف (مثل sem1-exam2, midyear, final-try1) */
+const PART_SLUG = { s1: 'sem1-exam', s2: 'sem2-exam', final: 'final-try' };
+function termSlug(term) {
+  if (term.final_part === 'mid') return 'midyear';
+  const ord = [/(الأول|الأولى)$/, /(الثاني|الثانية)$/, /(الثالث|الثالثة)$/].findIndex((re) => re.test(String(term.name).trim()));
+  if (PART_SLUG[term.final_part] && ord >= 0) return PART_SLUG[term.final_part] + (ord + 1);
+  return `term${term.id}`;
+}
+
 /**
  * قالب الدرجات: الطلاب صفوف والمواد أعمدة
  * enrollments: [{id, section, student:{full_name}}], results: Map(`${enr}|${subj}` → row), extrasMap: Map(enr → row)
  */
 export function downloadResultsTemplate({ year, grade, term, section, mode, subjects, enrollments, results, extrasMap, showDays, showNote }) {
-  const header = ['المعرف', 'اسم الطالب', 'الشعبة', ...subjects.map((s) => s.name)];
+  // اسم المادة + اسم الامتحان في رأس كل عمود، حتى لا يُخلط ملف امتحان بآخر
+  const header = ['المعرف', 'اسم الطالب', 'الشعبة', ...subjects.map((s) => `${s.name}\n${term.name}`)];
   if (showDays) header.push(EXTRA_HEADERS.days);
   if (showNote) header.push(EXTRA_HEADERS.note);
   const rows = [header];
@@ -103,7 +113,8 @@ export function downloadResultsTemplate({ year, grade, term, section, mode, subj
     {
       name: 'الدرجات',
       rows,
-      widths: [9, 32, 8, ...subjects.map(() => 14), 12, 40],
+      widths: [9, 32, 8, ...subjects.map(() => 22), 12, 40],
+      headerHeight: 48,
       inputCols,
       protect: true,
       maxRows: rows.length,
@@ -111,7 +122,7 @@ export function downloadResultsTemplate({ year, grade, term, section, mode, subj
     },
     metaSheet({ type: 'results', year_id: year.id, grade, term_id: term.id, section: section || '', mode }),
   ]);
-  downloadBlob(bytes, `results_grade${grade}_term${term.id}_${safeName(year.name)}.xlsx`);
+  downloadBlob(bytes, `results_grade${grade}_${termSlug(term)}_${safeName(year.name)}.xlsx`);
 }
 
 /** قالب الدور الثاني: صف لكل (طالب × مادة راسب فيها) */

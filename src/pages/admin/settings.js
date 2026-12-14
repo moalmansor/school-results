@@ -67,7 +67,8 @@ export async function render(el) {
     <h2>الفصول والأدوار</h2>
     <p class="muted small">"نهاية السنة" تُستخدم لحساب المكملين، و"الدور الثاني" لدرجات المكملين فقط.<br>
     <strong>المجموعة:</strong> الامتحانات التي لها نفس اسم المجموعة (مثل "الفصل الأول") تظهر للأهل في جدول واحد، كل امتحان في عمود باسم "عنوان العمود".
-    فعّل <strong>المعدل</strong> ليحسب النظام معدل امتحانات المجموعة لكل مادة (الغائب يُحسب صفراً، والامتحان الذي لم تُدخل درجته لا يدخل في المعدل). اترك المجموعة فارغة للامتحان المنفرد مثل "نصف السنة".</p>
+    فعّل <strong>المعدل</strong> ليحسب النظام معدل امتحانات المجموعة لكل مادة (الغائب يُحسب صفراً، والامتحان الذي لم تُدخل درجته لا يدخل في المعدل). اترك المجموعة فارغة للامتحان المنفرد مثل "نصف السنة".<br>
+    <strong>في النتيجة النهائية:</strong> السعي السنوي = (معدل الفصل الأول + نصف السنة + معدل الفصل الثاني) ÷ 3، والدرجة النهائية = (السعي السنوي + الامتحان النهائي) ÷ 2. للامتحان النهائي تُستخدم آخر محاولة لها درجة.</p>
     <div id="terms"></div>
     <div class="grid" style="margin-top:.8rem">
       <div class="field"><label>اسم الفصل</label><input id="new-term" type="text" placeholder="مثال: الفصل الأول — الامتحان الأول"></div>
@@ -225,10 +226,18 @@ function renderYears() {
   );
 }
 
+const FINAL_PARTS = [
+  { id: '', name: '— لا يدخل' },
+  { id: 's1', name: 'الفصل الأول' },
+  { id: 'mid', name: 'نصف السنة' },
+  { id: 's2', name: 'الفصل الثاني' },
+  { id: 'final', name: 'الامتحان النهائي' },
+];
+
 function renderTerms() {
   const box = $('#terms');
   const kinds = Object.entries(KIND_LABELS).map(([id, name]) => ({ id, name }));
-  box.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>الاسم</th><th>النوع</th><th>المجموعة</th><th>عنوان العمود</th><th class="c">المعدل</th><th>الترتيب</th><th></th></tr></thead><tbody>
+  box.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>الاسم</th><th>النوع</th><th>المجموعة</th><th>عنوان العمود</th><th class="c">المعدل</th><th>في النتيجة النهائية</th><th>الترتيب</th><th></th></tr></thead><tbody>
     ${ref.terms
       .map(
         (t) => `<tr data-term="${t.id}">
@@ -237,6 +246,7 @@ function renderTerms() {
         <td><input type="text" data-f="group_name" value="${esc(t.group_name || '')}" style="min-width:120px"></td>
         <td><input type="text" data-f="exam_label" value="${esc(t.exam_label || '')}" style="min-width:120px"></td>
         <td class="c"><input type="checkbox" data-f="group_average" ${t.group_average ? 'checked' : ''}></td>
+        <td><select data-f="final_part">${options(FINAL_PARTS, t.final_part || '')}</select></td>
         <td><input type="number" data-f="sort_order" value="${esc(t.sort_order)}" style="width:80px"></td>
         <td class="actions"><button class="btn btn-light btn-sm" data-save>حفظ</button><button class="btn btn-danger btn-sm" data-del>حذف</button></td></tr>`,
       )
@@ -251,6 +261,7 @@ function renderTerms() {
           group_name: $('[data-f=group_name]', tr).value.trim() || null,
           exam_label: $('[data-f=exam_label]', tr).value.trim() || null,
           group_average: $('[data-f=group_average]', tr).checked,
+          final_part: $('[data-f=final_part]', tr).value || null,
           sort_order: Number(toWesternDigits($('[data-f=sort_order]', tr).value)) || 0,
         };
         if (!row.name) return toast('اكتب اسم الفصل', 'error');

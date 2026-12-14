@@ -218,3 +218,7 @@ textarea { min-height: 80px; }
   .slip { border-color: #777; }
   .badge, .summary > div { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* جدول النتيجة النهائية: أعمدة كثيرة، خط أصغر حتى يتسع */
+.final-card .table th { font-size: .78rem; white-space: normal; line-height: 1.3; }
+.final-card .table td, .final-card .table th { padding: .45rem .4rem; }

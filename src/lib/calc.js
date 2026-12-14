@@ -154,3 +154,89 @@ export function groupExams(terms, withAverage = true) {
   });
   return { mode, showAverage, rows };
 }
+
+/** قيمة خانة واحدة: الغائب = صفر، الفارغ = null */
+function cellNum(c) {
+  if (!c) return null;
+  if (c.absent) return 0;
+  if (c.mark === null || c.mark === undefined || c.mark === '') return null;
+  const n = Number(c.mark);
+  return Number.isFinite(n) ? n : null;
+}
+const round2 = (n) => Math.round(n * 100 + 1e-7) / 100;
+const avgOf = (cells) => {
+  const v = (cells || []).map(cellNum).filter((x) => x !== null);
+  return v.length ? round2(v.reduce((a, b) => a + b, 0) / v.length) : null;
+};
+
+/**
+ * الدرجة النهائية لمادة واحدة:
+ *   معدل الفصل = متوسط امتحاناته المُدخلة
+ *   السعي السنوي = (معدل الفصل الأول + نصف السنة + معدل الفصل الثاني) ÷ 3
+ *   الامتحان النهائي = آخر محاولة لها درجة
+ *   الدرجة النهائية = (السعي السنوي + الامتحان النهائي) ÷ 2
+ * أي جزء ناقص يجعل الناتج null (غير مكتمل).
+ * @param p { s1:[cell], mid:cell|[cell], s2:[cell], final:[cell] , pass }
+ */
+export function subjectFinal(p) {
+  const s1 = avgOf(p.s1);
+  const mid = avgOf(Array.isArray(p.mid) ? p.mid : [p.mid]);
+  const s2 = avgOf(p.s2);
+  const tries = (p.final || []).map(cellNum);
+  let finalExam = null;
+  let tryNo = null;
+  tries.forEach((v, i) => {
+    if (v !== null) {
+      finalExam = v;
+      tryNo = i + 1;
+    }
+  });
+  const yearly = s1 !== null && mid !== null && s2 !== null ? round2((s1 + mid + s2) / 3) : null;
+  const total = yearly !== null && finalExam !== null ? round2((yearly + finalExam) / 2) : null;
+  const state = total === null ? 'missing' : total >= Number(p.pass ?? 50) ? 'pass' : 'fail';
+  return { s1, mid, s2, yearly, finalExam, tryNo, total, state };
+}
+
+/**
+ * النتيجة النهائية للطالب من كل المواد
+ * @param subjects [{name, max, pass, s1, mid, s2, final}]
+ */
+export function yearFinal(subjects, rules = DEFAULT_RULES) {
+  const rows = subjects.map((s) => ({ name: s.name, max: s.max, pass: s.pass, ...subjectFinal(s) }));
+  const complete = rows.length > 0 && rows.every((r) => r.total !== null);
+  const fails = rows.filter((r) => r.state === 'fail').length;
+  const sum = rows.reduce((a, r) => a + (r.total ?? 0), 0);
+  const maxTotal = rows.reduce((a, r) => a + Number(r.max ?? 100), 0);
+  return {
+    rows,
+    complete,
+    fails,
+    total: round2(sum),
+    maxTotal,
+    percent: complete && maxTotal ? round2((sum / maxTotal) * 100) : null,
+    result: complete ? overallResult(fails, rules) : null,
+  };
+}
+
+/**
+ * النتيجة النهائية من قائمة امتحانات (كما تُرجعها get_results أو من بيانات الإدارة)
+ * @param terms [{part:'s1'|'mid'|'s2'|'final'|null, subjects:[{name,max,pass,mark,absent}]}] بالترتيب
+ */
+export function finalFromTerms(terms, rules = DEFAULT_RULES) {
+  const parts = terms.filter((t) => ['s1', 'mid', 's2', 'final'].includes(t.part));
+  const order = [];
+  const by = new Map();
+  for (const t of parts) {
+    for (const s of t.subjects || []) {
+      if (!by.has(s.name)) {
+        by.set(s.name, { name: s.name, max: s.max, pass: s.pass, s1: [], mid: [], s2: [], final: [] });
+        order.push(s.name);
+      }
+      const row = by.get(s.name);
+      if (s.max !== undefined && s.max !== null) row.max = s.max;
+      if (s.pass !== undefined && s.pass !== null) row.pass = s.pass;
+      row[t.part].push({ mark: s.mark, absent: !!s.absent });
+    }
+  }
+  return yearFinal(order.map((n) => by.get(n)), rules);
+}

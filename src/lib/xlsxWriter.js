@@ -67,7 +67,7 @@ function sheetXml(sheet) {
       else style = inputCols.has(c) ? STYLE.INPUT : STYLE.LOCKED;
       cells += cellXml(`${colName(c)}${r + 1}`, v, style);
     }
-    data += `<row r="${r + 1}"${r === 0 ? ' ht="30" customHeight="1"' : ''}>${cells}</row>`;
+    data += `<row r="${r + 1}"${r === 0 ? ` ht="${sheet.headerHeight || 30}" customHeight="1"` : ''}>${cells}</row>`;
   });
   // صفوف فارغة قابلة للكتابة (حتى لا نعتمد على نمط العمود الافتراضي)
   if (inputCols.size) {

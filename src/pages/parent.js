@@ -1,7 +1,7 @@
 // صفحة الأهل (عامة، بدون تسجيل دخول)
 import { supabase } from '../lib/supabase.js';
 import { normalizeCode, isValidCodeFormat } from '../lib/codes.js';
-import { summarizeTerm, mergeSecondRound, groupExams, RESULT, DEFAULT_RULES } from '../lib/calc.js';
+import { summarizeTerm, mergeSecondRound, groupExams, finalFromTerms, RESULT, DEFAULT_RULES } from '../lib/calc.js';
 import { gradeName } from '../lib/arabic.js';
 import { esc, fmtDate, fmtNum, $ } from '../lib/ui.js';
 
@@ -231,7 +231,7 @@ function termCard(t, year, rules) {
     <h3><span>📘 ${esc(t.name)}</span></h3>
     ${subjectsTable(sum.rows, t.mode)}
     <div class="summary">
-      ${t.mode === 'numeric' ? `<div><div class="l">المجموع</div><div class="v num">${fmtNum(sum.total)} / ${fmtNum(sum.maxTotal)}</div></div>
+      ${t.mode === 'numeric' ? `<div><div class="l">المجموع</div><div class="v num"><bdi dir="ltr">${fmtNum(sum.total)} / ${fmtNum(sum.maxTotal)}</bdi></div></div>
       <div><div class="l">النسبة</div><div class="v num">${sum.percent === null ? '—' : fmtNum(sum.percent) + '%'}</div></div>` : ''}
       <div><div class="l">النتيجة</div><div class="v result-big ${resultClass(sum.result)}">${sum.result ? esc(sum.result) : 'غير مكتملة'}</div></div>
       ${extrasHtml(t)}
@@ -281,6 +281,34 @@ function groupCard(name, allTerms) {
   </section>`;
 }
 
+/** بطاقة النتيجة النهائية: تظهر بعد نشر الامتحان النهائي */
+function finalCard(year, rules) {
+  if (!year.terms.some((t) => t.part === 'final')) return '';
+  if (year.terms.some((t) => t.part && t.mode === 'descriptive')) return '';
+  const f = finalFromTerms(year.terms, rules);
+  if (!f.rows.length) return '';
+  const n = (v) => (v === null || v === undefined ? '—' : fmtNum(v));
+  return `<section class="card term-card final-card">
+    <h3><span>🏁 النتيجة النهائية</span></h3>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>المادة</th><th class="c">معدل الفصل الأول</th><th class="c">نصف السنة</th><th class="c">معدل الفصل الثاني</th>
+        <th class="c">السعي السنوي</th><th class="c">الامتحان النهائي</th><th class="c">الدرجة النهائية</th><th class="c">النتيجة</th></tr></thead>
+      <tbody>${f.rows
+        .map(
+          (r) => `<tr><td>${esc(r.name)}</td><td class="c num">${n(r.s1)}</td><td class="c num">${n(r.mid)}</td><td class="c num">${n(r.s2)}</td>
+          <td class="c num">${n(r.yearly)}</td><td class="c num">${n(r.finalExam)}${r.tryNo > 1 ? `<div class="muted small">المحاولة ${r.tryNo === 2 ? 'الثانية' : 'الثالثة'}</div>` : ''}</td>
+          <td class="c num ${r.state === 'fail' ? 'mark-fail' : ''}"><strong>${n(r.total)}</strong></td><td class="c">${stateBadge(r.state)}</td></tr>`,
+        )
+        .join('')}</tbody></table></div>
+    <div class="summary">
+      <div><div class="l">المجموع</div><div class="v num">${f.complete ? `<bdi dir="ltr">${fmtNum(f.total)} / ${fmtNum(f.maxTotal)}</bdi>` : '—'}</div></div>
+      <div><div class="l">النسبة</div><div class="v num">${f.percent === null ? '—' : fmtNum(f.percent) + '%'}</div></div>
+      <div><div class="l">النتيجة</div><div class="v result-big ${resultClass(f.result)}">${f.result ? esc(f.result) : 'غير مكتملة'}</div></div>
+    </div>
+    <p class="muted small" style="margin:.6rem 0 0">السعي السنوي = (معدل الفصل الأول + نصف السنة + معدل الفصل الثاني) ÷ 3 · الدرجة النهائية = (السعي السنوي + الامتحان النهائي) ÷ 2 · الغائب يُحسب صفراً.</p>
+  </section>`;
+}
+
 /** تقسيم الفصول: المتتالية التي لها نفس المجموعة تُعرض معاً */
 function termBlocks(terms) {
   const blocks = [];
@@ -306,6 +334,7 @@ function renderResult(data) {
   for (const y of data.years) {
     html += `<h2 style="margin:1.2rem 0 .6rem">${esc(gradeName(y.grade))}${y.section ? ` — شعبة ${esc(y.section)}` : ''} <span class="muted small">· السنة الدراسية <bdi dir="ltr">${esc(y.year)}</bdi></span></h2>`;
     for (const b of termBlocks(y.terms)) html += b.group ? groupCard(b.group, b.terms) : termCard(b.terms[0], y, rules);
+    html += finalCard(y, rules);
   }
   $('#result').innerHTML = html;
   updateSaveButton();
