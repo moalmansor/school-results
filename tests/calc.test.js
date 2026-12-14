@@ -114,3 +114,31 @@ describe('قراءة خلية الدرجة', () => {
     expect(parseMarkCell(90, 'descriptive').error).toBeTruthy();
   });
 });
+
+import { groupExams } from '../src/lib/calc.js';
+describe('groupExams', () => {
+  const t = (label, subjects, mode = 'numeric') => ({ label, mode, subjects });
+  it('averages entered exams, absent = 0, blank excluded', () => {
+    const g = groupExams([
+      t('1', [{ name: 'رياضيات', max: 100, mark: 70 }, { name: 'علوم', max: 100, mark: 90 }]),
+      t('2', [{ name: 'رياضيات', max: 100, mark: 80 }, { name: 'علوم', max: 100, absent: true, mark: null }]),
+      t('3', [{ name: 'رياضيات', max: 100, mark: 75 }, { name: 'علوم', max: 100, mark: null }]),
+    ]);
+    expect(g.showAverage).toBe(true);
+    expect(g.rows[0].average).toBe(75);
+    expect(g.rows[1].average).toBe(45);
+    expect(g.rows[1].count).toBe(2);
+    expect(g.rows[1].cells[2]).toBe(null);
+  });
+  it('rounds to 2 decimals and handles one exam only', () => {
+    const g = groupExams([t('1', [{ name: 'a', max: 100, mark: 70 }]), t('2', [{ name: 'a', max: 100, mark: 71 }]), t('3', [{ name: 'a', max: 100, mark: 71 }])]);
+    expect(g.rows[0].average).toBe(70.67);
+    expect(groupExams([t('1', [{ name: 'a', max: 100, mark: 55 }])]).rows[0].average).toBe(55);
+  });
+  it('no average for tries or descriptive grades', () => {
+    expect(groupExams([t('1', [{ name: 'a', mark: 40 }])], false).showAverage).toBe(false);
+    const d = groupExams([t('1', [{ name: 'a', grade: 'جيد' }], 'descriptive')]);
+    expect(d.showAverage).toBe(false);
+    expect(d.rows[0].cells[0].grade).toBe('جيد');
+  });
+});

@@ -26,7 +26,7 @@ export function selectorBar(root, opts, onChange) {
     <div class="field"><label>السنة الدراسية</label><select id="sel-year">${options(ref.years, yearId)}</select></div>
     ${opts.grade !== false ? `<div class="field"><label>الصف</label><select id="sel-grade">${opts.allGrades ? '<option value="">كل الصفوف</option>' : ''}${options(GRADES.map((g) => ({ id: g, name: gradeName(g) })), opts.allGrades ? last.gradeAll ?? '' : last.grade || 1)}</select></div>` : ''}
     ${opts.section ? `<div class="field"><label>الشعبة</label><select id="sel-section"><option value="">كل الشعب</option>${options(ref.settings.sections || [], last.section || '')}</select></div>` : ''}
-    ${opts.term ? `<div class="field"><label>الفصل</label><select id="sel-term">${options(terms, termId)}</select></div>` : ''}
+    ${opts.term ? `<div class="field" style="min-width:280px"><label>الفصل</label><select id="sel-term">${options(terms, termId)}</select></div>` : ''}
   </div>`;
   const read = () => {
     const v = {

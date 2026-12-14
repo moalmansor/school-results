@@ -65,11 +65,15 @@ export async function render(el) {
 
   <section class="card">
     <h2>الفصول والأدوار</h2>
-    <p class="muted small">"نهاية السنة" تُستخدم لحساب المكملين، و"الدور الثاني" لدرجات المكملين فقط.</p>
+    <p class="muted small">"نهاية السنة" تُستخدم لحساب المكملين، و"الدور الثاني" لدرجات المكملين فقط.<br>
+    <strong>المجموعة:</strong> الامتحانات التي لها نفس اسم المجموعة (مثل "الفصل الأول") تظهر للأهل في جدول واحد، كل امتحان في عمود باسم "عنوان العمود".
+    فعّل <strong>المعدل</strong> ليحسب النظام معدل امتحانات المجموعة لكل مادة (الغائب يُحسب صفراً، والامتحان الذي لم تُدخل درجته لا يدخل في المعدل). اترك المجموعة فارغة للامتحان المنفرد مثل "نصف السنة".</p>
     <div id="terms"></div>
     <div class="grid" style="margin-top:.8rem">
-      <div class="field"><label>اسم الفصل</label><input id="new-term" type="text" placeholder="مثال: الفصل الأول"></div>
+      <div class="field"><label>اسم الفصل</label><input id="new-term" type="text" placeholder="مثال: الفصل الأول — الامتحان الأول"></div>
       <div class="field"><label>النوع</label><select id="new-term-kind">${options(Object.entries(KIND_LABELS).map(([id, name]) => ({ id, name })), 'regular')}</select></div>
+      <div class="field"><label>المجموعة (اختياري)</label><input id="new-term-group" type="text" placeholder="مثال: الفصل الأول"></div>
+      <div class="field"><label>عنوان العمود (اختياري)</label><input id="new-term-label" type="text" placeholder="مثال: الامتحان الأول"></div>
       <div class="field"><label>الترتيب</label><input id="new-term-order" type="number" value="${ref.terms.length + 1}"></div>
       <div class="field"><button class="btn" id="add-term">➕ إضافة فصل</button></div>
     </div>
@@ -159,7 +163,14 @@ export async function render(el) {
       if (!name) return toast('اكتب اسم الفصل', 'error');
       const { error } = await supabase
         .from('terms')
-        .insert({ name, kind: $('#new-term-kind').value, sort_order: Number(toWesternDigits($('#new-term-order').value)) || 0 });
+        .insert({
+          name,
+          kind: $('#new-term-kind').value,
+          group_name: $('#new-term-group').value.trim() || null,
+          exam_label: $('#new-term-label').value.trim() || null,
+          group_average: false,
+          sort_order: Number(toWesternDigits($('#new-term-order').value)) || 0,
+        });
       if (error) return toast(errorText(error), 'error');
       await logActivity('إضافة فصل', name);
       await loadRef(true);
@@ -217,12 +228,15 @@ function renderYears() {
 function renderTerms() {
   const box = $('#terms');
   const kinds = Object.entries(KIND_LABELS).map(([id, name]) => ({ id, name }));
-  box.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>الاسم</th><th>النوع</th><th>الترتيب</th><th></th></tr></thead><tbody>
+  box.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr><th>الاسم</th><th>النوع</th><th>المجموعة</th><th>عنوان العمود</th><th class="c">المعدل</th><th>الترتيب</th><th></th></tr></thead><tbody>
     ${ref.terms
       .map(
         (t) => `<tr data-term="${t.id}">
         <td><input type="text" data-f="name" value="${esc(t.name)}"></td>
         <td><select data-f="kind">${options(kinds, t.kind)}</select></td>
+        <td><input type="text" data-f="group_name" value="${esc(t.group_name || '')}" style="min-width:120px"></td>
+        <td><input type="text" data-f="exam_label" value="${esc(t.exam_label || '')}" style="min-width:120px"></td>
+        <td class="c"><input type="checkbox" data-f="group_average" ${t.group_average ? 'checked' : ''}></td>
         <td><input type="number" data-f="sort_order" value="${esc(t.sort_order)}" style="width:80px"></td>
         <td class="actions"><button class="btn btn-light btn-sm" data-save>حفظ</button><button class="btn btn-danger btn-sm" data-del>حذف</button></td></tr>`,
       )
@@ -234,6 +248,9 @@ function renderTerms() {
         const row = {
           name: $('[data-f=name]', tr).value.trim(),
           kind: $('[data-f=kind]', tr).value,
+          group_name: $('[data-f=group_name]', tr).value.trim() || null,
+          exam_label: $('[data-f=exam_label]', tr).value.trim() || null,
+          group_average: $('[data-f=group_average]', tr).checked,
           sort_order: Number(toWesternDigits($('[data-f=sort_order]', tr).value)) || 0,
         };
         if (!row.name) return toast('اكتب اسم الفصل', 'error');

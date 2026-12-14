@@ -1,7 +1,7 @@
 // صفحة الأهل (عامة، بدون تسجيل دخول)
 import { supabase } from '../lib/supabase.js';
 import { normalizeCode, isValidCodeFormat } from '../lib/codes.js';
-import { summarizeTerm, mergeSecondRound, RESULT, DEFAULT_RULES } from '../lib/calc.js';
+import { summarizeTerm, mergeSecondRound, groupExams, RESULT, DEFAULT_RULES } from '../lib/calc.js';
 import { gradeName } from '../lib/arabic.js';
 import { esc, fmtDate, fmtNum, $ } from '../lib/ui.js';
 
@@ -242,6 +242,56 @@ function termCard(t, year, rules) {
   </section>`;
 }
 
+/** بطاقة مجموعة امتحانات (مثل الفصل الأول: 3 امتحانات + المعدل، أو الامتحان النهائي: المحاولات) */
+function groupCard(name, allTerms) {
+  const withAverage = allTerms.some((t) => t.average);
+  // المحاولات (بدون معدل): لا تظهر المحاولة التي ليس للطالب فيها أي درجة
+  const hasAny = (t) => (t.subjects || []).some((x) => x.absent || x.grade || (x.mark !== null && x.mark !== undefined));
+  let terms = withAverage ? allTerms : allTerms.filter(hasAny);
+  if (!terms.length) terms = allTerms.slice(0, 1);
+  const g = groupExams(terms, withAverage);
+  const numeric = g.mode === 'numeric';
+  const cell = (c) => {
+    if (!c) return '—';
+    if (c.absent) return 'غائب';
+    return numeric ? fmtNum(c.mark) : esc(c.grade);
+  };
+  // آخر تاريخ نشر وتحديث في المجموعة
+  const latest = (k) => terms.map((t) => t[k]).filter(Boolean).sort().pop() || null;
+  const dates = datesLine({ published_at: latest('published_at'), updated_at: latest('updated_at') });
+  const last = [...terms].reverse();
+  const days = last.find((t) => t.days_absent !== null && t.days_absent !== undefined)?.days_absent;
+  const notes = terms.filter((t) => t.teacher_note);
+  return `<section class="card term-card">
+    <h3><span>📘 ${esc(name)}</span></h3>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>المادة</th>${terms.map((t) => `<th class="c">${esc(t.label || t.name)}</th>`).join('')}
+        ${g.showAverage ? '<th class="c">المعدل</th>' : ''}${numeric ? '<th class="c">الدرجة العظمى</th>' : ''}</tr></thead>
+      <tbody>${g.rows
+        .map(
+          (r) => `<tr><td>${esc(r.name)}</td>${r.cells.map((c) => `<td class="c num">${cell(c)}</td>`).join('')}
+          ${g.showAverage ? `<td class="c num"><strong>${r.average === null ? '—' : fmtNum(r.average)}</strong></td>` : ''}
+          ${numeric ? `<td class="c num">${r.max === null || r.max === undefined ? '' : fmtNum(r.max)}</td>` : ''}</tr>`,
+        )
+        .join('')}</tbody></table></div>
+    ${g.showAverage ? `<p class="muted small" style="margin:.5rem 0 0">المعدل = متوسط درجات الامتحانات المنشورة لكل مادة (الغائب يُحسب صفراً).</p>` : ''}
+    ${days !== undefined && days !== null ? `<div class="summary"><div><div class="l">أيام الغياب</div><div class="v num">${fmtNum(days)}</div></div></div>` : ''}
+    ${notes.map((t) => `<div class="note-box"><strong>ملاحظة المعلم${notes.length > 1 ? ` (${esc(t.label || t.name)})` : ''}:</strong> ${esc(t.teacher_note)}</div>`).join('')}
+    ${dates}
+  </section>`;
+}
+
+/** تقسيم الفصول: المتتالية التي لها نفس المجموعة تُعرض معاً */
+function termBlocks(terms) {
+  const blocks = [];
+  for (const t of terms) {
+    const prev = blocks[blocks.length - 1];
+    if (t.group && prev && prev.group === t.group) prev.terms.push(t);
+    else blocks.push({ group: t.group || null, terms: [t] });
+  }
+  return blocks;
+}
+
 function renderResult(data) {
   const rules = { ...DEFAULT_RULES, ...(data.rules || {}) };
   let html = `<div class="card">
@@ -255,7 +305,7 @@ function renderResult(data) {
     <section class="official-note" role="note">تنبيه: هذه الوثيقة لا تُعدّ وثيقة رسمية.<br>يرجى مراجعة المدرسة لاستلام النتيجة الرسمية.</section>`;
   for (const y of data.years) {
     html += `<h2 style="margin:1.2rem 0 .6rem">${esc(gradeName(y.grade))}${y.section ? ` — شعبة ${esc(y.section)}` : ''} <span class="muted small">· السنة الدراسية <bdi dir="ltr">${esc(y.year)}</bdi></span></h2>`;
-    for (const t of y.terms) html += termCard(t, y, rules);
+    for (const b of termBlocks(y.terms)) html += b.group ? groupCard(b.group, b.terms) : termCard(b.terms[0], y, rules);
   }
   $('#result').innerHTML = html;
   updateSaveButton();

@@ -2,7 +2,7 @@
 import { supabase } from '../../lib/supabase.js';
 import { ref, q, loadEnrollments, loadResults, loadExtras, subjectsForGrade, upsertResults, upsertExtras, deleteResults, logActivity } from '../../lib/db.js';
 import { gradeName, toWesternDigits } from '../../lib/arabic.js';
-import { parseMarkCell, DESCRIPTIVE_GRADES, ABSENT } from '../../lib/calc.js';
+import { parseMarkCell, groupExams, DESCRIPTIVE_GRADES, ABSENT } from '../../lib/calc.js';
 import { validateResultRows } from '../../lib/validate.js';
 import { esc, toast, errorText, busy, pickFile, errorReport, fmtNum, fmtDate, $, $$ } from '../../lib/ui.js';
 import { selectorBar, noYearsMessage, modeLabel } from './common.js';
@@ -18,6 +18,7 @@ export async function render(el) {
       <div class="actions" style="margin-top:.8rem">
         <button class="btn btn-light" id="tpl">⬇️ تنزيل قالب الدرجات</button>
         <button class="btn" id="upload">⬆️ رفع ملف الدرجات</button>
+        <button class="btn btn-light" id="avg" hidden style="display:none">📊 عرض المعدل</button>
       </div>
       <p class="muted small">القالب يحتوي على الطلاب الفعّالين والمواد، مع الدرجات المسجلة سابقاً. يمكنك رفعه أكثر من مرة؛ الخلايا الفارغة لا تغيّر شيئاً. اكتب "غائب" للطالب الغائب.</p>
       <div id="report"></div>
@@ -29,6 +30,11 @@ export async function render(el) {
 
   async function load(sel) {
     $('#report').innerHTML = '';
+    const avgBtn = $('#avg');
+    const group = sel.term && sel.term.group_name && sel.term.group_average ? groupTerms(sel.term) : null;
+    avgBtn.hidden = !group;
+    avgBtn.style.display = group ? '' : 'none';
+    if (group) avgBtn.textContent = `📊 عرض معدل ${sel.term.group_name}`;
     const grid = $('#grid');
     grid.innerHTML = '<div class="loading">جارٍ التحميل…</div>';
     if (!sel.term) {
@@ -56,6 +62,15 @@ export async function render(el) {
     };
     renderGrid(grid, ctx, pub);
   }
+
+  $('#avg').onclick = (ev) =>
+    busy(ev.currentTarget, async () => {
+      if (!ctx || !ctx.enrollments.length || !ctx.subjects.length) return toast('لا يوجد طلاب أو مواد في هذا الاختيار', 'warn');
+      const terms = groupTerms(ctx.sel.term);
+      const rows = await loadResults(ctx.enrollments.map((e) => e.id), terms.map((t) => t.id));
+      $('#report').innerHTML = '';
+      renderAverages($('#grid'), ctx, terms, rows);
+    });
 
   $('#tpl').onclick = async () => {
     if (!ctx) return;
@@ -118,6 +133,73 @@ export async function render(el) {
   };
 
   load(read());
+}
+
+/** امتحانات نفس المجموعة (مثل الفصل الأول) بالترتيب */
+function groupTerms(term) {
+  return ref.terms.filter((t) => t.group_name && t.group_name === term.group_name);
+}
+
+/** جدول للعرض فقط: درجات امتحانات المجموعة ومعدلها لكل طالب ومادة */
+function renderAverages(grid, ctx, terms, resRows) {
+  const { subjects, enrollments, sel, mode } = ctx;
+  if (mode !== 'numeric') {
+    grid.innerHTML = '<div class="alert alert-info">المعدل يُحسب فقط للصفوف التي تستخدم الدرجات الرقمية.</div>';
+    return;
+  }
+  const res = new Map(resRows.map((r) => [`${r.enrollment_id}|${r.term_id}|${r.subject_id}`, r]));
+  const data = enrollments.map((e) => {
+    const g = groupExams(
+      terms.map((t) => ({
+        label: t.exam_label || t.name,
+        mode,
+        subjects: subjects.map((s) => {
+          const r = res.get(`${e.id}|${t.id}|${s.id}`);
+          return { name: s.name, max: s.max_mark, mark: r ? r.mark : null, absent: !!r?.absent };
+        }),
+      })),
+    );
+    return { e, rows: g.rows };
+  });
+  const cellText = (c) => (!c ? '' : c.absent ? ABSENT : fmtNum(c.mark));
+  const short = (t) => t.exam_label || t.name;
+  grid.innerHTML = `<div class="card">
+      <div class="actions" style="justify-content:space-between;margin-bottom:.6rem">
+        <h2 style="margin:0">📊 معدل ${esc(sel.term.group_name)} <span class="muted small">— ${esc(gradeName(sel.grade))} · <bdi dir="ltr">${esc(sel.year.name)}</bdi></span></h2>
+        <span class="actions"><button class="btn btn-light" id="avg-xlsx">⬇️ تصدير Excel</button><button class="btn btn-light" id="avg-back">↩️ رجوع لإدخال الدرجات</button></span>
+      </div>
+      <p class="muted small">للعرض فقط. المعدل = متوسط الامتحانات التي أُدخلت درجتها (الغائب يُحسب صفراً، والفارغ لا يدخل في المعدل). لا يحدد النظام نجاحاً أو رسوباً هنا.</p>
+      <div class="table-wrap" style="max-height:70vh"><table class="table">
+        <thead><tr><th rowspan="2">#</th><th rowspan="2">الاسم</th><th rowspan="2">الشعبة</th>${subjects.map((s) => `<th class="c" colspan="${terms.length + 1}">${esc(s.name)}</th>`).join('')}</tr>
+        <tr>${subjects.map(() => terms.map((t) => `<th class="c small">${esc(short(t))}</th>`).join('') + '<th class="c small">المعدل</th>').join('')}</tr></thead>
+        <tbody>${data
+          .map(
+            ({ e, rows }, i) => `<tr><td class="num">${i + 1}</td><td style="white-space:nowrap">${esc(e.student.full_name)}</td><td>${esc(e.section || '')}</td>
+            ${rows.map((r) => r.cells.map((c) => `<td class="c num">${cellText(c) || '—'}</td>`).join('') + `<td class="c num"><strong>${r.average === null ? '—' : fmtNum(r.average)}</strong></td>`).join('')}</tr>`,
+          )
+          .join('')}</tbody></table></div>
+    </div>`;
+  $('#avg-back').onclick = () => $('#sel-term')?.dispatchEvent(new Event('change'));
+  $('#avg-xlsx').onclick = async () => {
+    const { exportSheets } = await import('../../lib/excel.js');
+    const head = ['اسم الطالب', 'الشعبة', 'رقم الطالب'];
+    for (const s of subjects) {
+      for (const t of terms) head.push(`${s.name} — ${short(t)}`);
+      head.push(`${s.name} — المعدل`);
+    }
+    const out = [head];
+    for (const { e, rows } of data) {
+      const line = [e.student.full_name, e.section || '', e.student.student_number || ''];
+      for (const r of rows) {
+        for (const c of r.cells) line.push(!c ? '' : c.absent ? ABSENT : Number(c.mark));
+        line.push(r.average === null ? '' : r.average);
+      }
+      out.push(line);
+    }
+    const termIdx = ref.terms.filter((t) => t.group_name).map((t) => t.group_name);
+    const gi = [...new Set(termIdx)].indexOf(sel.term.group_name) + 1;
+    exportSheets([{ name: 'المعدل', rows: out, widths: head.map((_, i) => (i === 0 ? 30 : 14)) }], `average_group${gi}_grade${sel.grade}_${String(sel.year.name).replace(/[^0-9A-Za-z-]/g, '')}.xlsx`);
+  };
 }
 
 function cellValue(r, mode) {
