@@ -1,11 +1,11 @@
 // الدرجات: قالب Excel، رفع، وجدول تعديل على الشاشة
 import { supabase } from '../../lib/supabase.js';
-import { ref, q, loadEnrollments, loadResults, loadExtras, subjectsForGrade, upsertResults, upsertExtras, deleteResults, logActivity } from '../../lib/db.js';
+import { ref, q, rulesFromSettings, loadEnrollments, loadResults, loadExtras, subjectsForGrade, upsertResults, upsertExtras, deleteResults, logActivity } from '../../lib/db.js';
 import { gradeName, toWesternDigits } from '../../lib/arabic.js';
-import { parseMarkCell, groupExams, DESCRIPTIVE_GRADES, ABSENT } from '../../lib/calc.js';
+import { parseMarkCell, groupExams, finalFromTerms, DESCRIPTIVE_GRADES, ABSENT } from '../../lib/calc.js';
 import { validateResultRows } from '../../lib/validate.js';
 import { esc, toast, errorText, busy, pickFile, errorReport, fmtNum, fmtDate, $, $$ } from '../../lib/ui.js';
-import { selectorBar, noYearsMessage, modeLabel } from './common.js';
+import { selectorBar, noYearsMessage, modeLabel, resultBadge } from './common.js';
 
 export async function render(el) {
   if (!ref.years.length) {
@@ -19,6 +19,7 @@ export async function render(el) {
         <button class="btn btn-light" id="tpl">⬇️ تنزيل قالب الدرجات</button>
         <button class="btn" id="upload">⬆️ رفع ملف الدرجات</button>
         <button class="btn btn-light" id="avg" hidden style="display:none">📊 عرض المعدل</button>
+        <button class="btn btn-light" id="final">🏁 النتيجة النهائية</button>
       </div>
       <p class="muted small">القالب يحتوي على الطلاب الفعّالين والمواد، مع الدرجات المسجلة سابقاً. يمكنك رفعه أكثر من مرة؛ الخلايا الفارغة لا تغيّر شيئاً. اكتب "غائب" للطالب الغائب.</p>
       <div id="report"></div>
@@ -72,6 +73,16 @@ export async function render(el) {
       renderAverages($('#grid'), ctx, terms, rows);
     });
 
+  $('#final').onclick = (ev) =>
+    busy(ev.currentTarget, async () => {
+      if (!ctx || !ctx.enrollments.length || !ctx.subjects.length) return toast('لا يوجد طلاب أو مواد في هذا الاختيار', 'warn');
+      const terms = ref.terms.filter((t) => t.final_part);
+      if (!terms.length) return toast('لم تُحدَّد امتحانات النتيجة النهائية. شغّل ملف التحديث 09 أو حدّدها من الإعدادات.', 'error', 6000);
+      const rows = await loadResults(ctx.enrollments.map((e) => e.id), terms.map((t) => t.id));
+      $('#report').innerHTML = '';
+      renderFinal($('#grid'), ctx, terms, rows);
+    });
+
   $('#tpl').onclick = async () => {
     if (!ctx) return;
     if (!ctx.subjects.length) return toast('لا توجد مواد لهذا الصف', 'error');
@@ -101,7 +112,7 @@ export async function render(el) {
       const all = await loadEnrollments({ yearId: sel.yearId, grade: sel.grade, activeOnly: true });
       const students = new Map(all.map((e) => [e.id, { name: e.student.full_name }]));
       const { rows, firstRow } = sheetRows(wb, 'الدرجات');
-      const { updates, extras, errors } = validateResultRows(rows, { mode: ctx.mode, subjects: ctx.subjects, students }, firstRow);
+      const { updates, extras, errors } = validateResultRows(rows, { mode: ctx.mode, subjects: ctx.subjects, students, termName: sel.term.name }, firstRow);
       if (errors.length) {
         report.innerHTML = errorReport(errors);
         return;
@@ -199,6 +210,64 @@ function renderAverages(grid, ctx, terms, resRows) {
     const termIdx = ref.terms.filter((t) => t.group_name).map((t) => t.group_name);
     const gi = [...new Set(termIdx)].indexOf(sel.term.group_name) + 1;
     exportSheets([{ name: 'المعدل', rows: out, widths: head.map((_, i) => (i === 0 ? 30 : 14)) }], `average_group${gi}_grade${sel.grade}_${String(sel.year.name).replace(/[^0-9A-Za-z-]/g, '')}.xlsx`);
+  };
+}
+
+/** جدول للعرض فقط: النتيجة النهائية لكل طالب (من كل الدرجات المُدخلة، منشورة أو لا) */
+function renderFinal(grid, ctx, terms, resRows) {
+  const { subjects, enrollments, sel, mode } = ctx;
+  if (mode !== 'numeric') {
+    grid.innerHTML = '<div class="alert alert-info">النتيجة النهائية تُحسب فقط للصفوف التي تستخدم الدرجات الرقمية.</div>';
+    return;
+  }
+  const rules = rulesFromSettings(ref.settings);
+  const res = new Map(resRows.map((r) => [`${r.enrollment_id}|${r.term_id}|${r.subject_id}`, r]));
+  const data = enrollments.map((e) => ({
+    e,
+    f: finalFromTerms(
+      terms.map((t) => ({
+        part: t.final_part,
+        subjects: subjects.map((s) => {
+          const r = res.get(`${e.id}|${t.id}|${s.id}`);
+          return { name: s.name, max: s.max_mark, pass: s.pass_mark, mark: r ? r.mark : null, absent: !!r?.absent };
+        }),
+      })),
+      rules,
+    ),
+  }));
+  const n = (v) => (v === null || v === undefined ? '—' : fmtNum(v));
+  grid.innerHTML = `<div class="card">
+      <div class="actions" style="justify-content:space-between;margin-bottom:.6rem">
+        <h2 style="margin:0">🏁 النتيجة النهائية <span class="muted small">— ${esc(gradeName(sel.grade))} · <bdi dir="ltr">${esc(sel.year.name)}</bdi></span></h2>
+        <span class="actions"><button class="btn btn-light" id="fin-xlsx">⬇️ تصدير Excel (بالتفصيل)</button><button class="btn btn-light" id="fin-back">↩️ رجوع لإدخال الدرجات</button></span>
+      </div>
+      <p class="muted small">للعرض فقط، من كل الدرجات المُدخلة (حتى غير المنشورة). السعي السنوي = (معدل الفصل الأول + نصف السنة + معدل الفصل الثاني) ÷ 3، والدرجة النهائية = (السعي السنوي + آخر محاولة في الامتحان النهائي) ÷ 2. الغائب يُحسب صفراً، و"—" تعني أن جزءاً من الدرجات لم يُدخل بعد.</p>
+      <div class="table-wrap" style="max-height:70vh"><table class="table">
+        <thead><tr><th>#</th><th>الاسم</th><th>الشعبة</th>${subjects.map((s) => `<th class="c">${esc(s.name)}</th>`).join('')}<th class="c">المجموع</th><th class="c">النسبة</th><th class="c">النتيجة</th></tr></thead>
+        <tbody>${data
+          .map(
+            ({ e, f }, i) => `<tr><td class="num">${i + 1}</td><td style="white-space:nowrap">${esc(e.student.full_name)}</td><td>${esc(e.section || '')}</td>
+            ${f.rows.map((r) => `<td class="c num ${r.state === 'fail' ? 'mark-fail' : ''}" title="الفصل الأول ${n(r.s1)} · نصف السنة ${n(r.mid)} · الفصل الثاني ${n(r.s2)} · السعي ${n(r.yearly)} · النهائي ${n(r.finalExam)}">${n(r.total)}</td>`).join('')}
+            <td class="c num">${f.complete ? fmtNum(f.total) : '—'}</td><td class="c num">${f.percent === null ? '—' : fmtNum(f.percent) + '%'}</td><td class="c">${resultBadge(f.result)}</td></tr>`,
+          )
+          .join('')}</tbody></table></div>
+      <p class="muted small">مرّر المؤشر فوق الدرجة لرؤية تفاصيلها، أو صدّر ملف Excel بالتفصيل.</p>
+    </div>`;
+  $('#fin-back').onclick = () => $('#sel-term')?.dispatchEvent(new Event('change'));
+  $('#fin-xlsx').onclick = async () => {
+    const { exportSheets } = await import('../../lib/excel.js');
+    const parts = [['s1', 'معدل الفصل الأول'], ['mid', 'نصف السنة'], ['s2', 'معدل الفصل الثاني'], ['yearly', 'السعي السنوي'], ['finalExam', 'الامتحان النهائي'], ['total', 'الدرجة النهائية']];
+    const head = ['اسم الطالب', 'الشعبة', 'رقم الطالب'];
+    for (const s of subjects) for (const [, label] of parts) head.push(`${s.name} — ${label}`);
+    head.push('المجموع', 'النسبة %', 'النتيجة');
+    const out = [head];
+    for (const { e, f } of data) {
+      const line = [e.student.full_name, e.section || '', e.student.student_number || ''];
+      for (const r of f.rows) for (const [k] of parts) line.push(r[k] ?? '');
+      line.push(f.complete ? f.total : '', f.percent ?? '', f.result || 'غير مكتملة');
+      out.push(line);
+    }
+    exportSheets([{ name: 'النتيجة النهائية', rows: out, widths: head.map((_, i) => (i === 0 ? 30 : 14)) }], `final_grade${sel.grade}_${String(sel.year.name).replace(/[^0-9A-Za-z-]/g, '')}.xlsx`);
   };
 }
 

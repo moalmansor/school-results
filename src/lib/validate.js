@@ -133,8 +133,16 @@ export function validateResultRows(rows, ctx, firstRow = 1) {
     if (n === normalizeArabic(EXTRA_HEADERS.days)) daysCol = i;
     else if (n === normalizeArabic(EXTRA_HEADERS.note)) noteCol = i;
     else if (fixed.has(n)) return;
-    else if (subjectByName.has(n)) subjectCols.push({ col: i, subject: subjectByName.get(n) });
-    else errors.push({ row: firstRow, message: `مادة غير معروفة لهذا الصف: "${str(h)}"` });
+    else {
+      // رأس العمود: "المادة" أو "المادة <سطر جديد> اسم الامتحان"
+      const [subjPart, ...rest] = str(h).split(/\r?\n| \| /);
+      const examPart = rest.join(' ').trim();
+      const subject = subjectByName.get(normalizeArabic(subjPart));
+      if (!subject) errors.push({ row: firstRow, message: `مادة غير معروفة لهذا الصف: "${str(h).replace(/\s+/g, ' ')}"` });
+      else if (examPart && ctx.termName && normalizeArabic(examPart) !== normalizeArabic(ctx.termName))
+        errors.push({ row: firstRow, message: `عمود "${subject.name}" خاص بامتحان آخر: "${examPart}"، بينما الامتحان المختار هو "${ctx.termName}". اختر الامتحان الصحيح أعلاه أو ارفع الملف الصحيح.` });
+      else subjectCols.push({ col: i, subject });
+    }
   });
   if (!subjectCols.length && daysCol < 0 && noteCol < 0) errors.push({ row: firstRow, message: 'لا توجد أعمدة مواد في الملف' });
 

@@ -126,3 +126,21 @@ describe('التحقق من ملف الدور الثاني', () => {
     expect(errors.map((e) => e.row)).toEqual([3, 4]);
   });
 });
+
+describe('results template headers with exam name', () => {
+  const subjects = [{ id: 1, name: 'اللغة العربية', max_mark: 100 }];
+  const students = new Map([[7, { name: 'أحمد' }]]);
+  const ctx = { mode: 'numeric', subjects, students, termName: 'الفصل الأول — الامتحان الأول' };
+  it('accepts subject + matching exam name', () => {
+    const r = validateResultRows([['المعرف', 'اسم الطالب', 'الشعبة', 'اللغة العربية\nالفصل الأول — الامتحان الأول'], [7, 'أحمد', 'أ', 80]], ctx);
+    expect(r.errors).toEqual([]);
+    expect(r.updates[0].mark).toBe(80);
+  });
+  it('rejects a column from another exam', () => {
+    const r = validateResultRows([['المعرف', 'اسم الطالب', 'الشعبة', 'اللغة العربية\nالفصل الأول — الامتحان الثاني'], [7, 'أحمد', 'أ', 80]], ctx);
+    expect(r.errors[0].message).toContain('خاص بامتحان آخر');
+  });
+  it('still accepts old templates with subject name only', () => {
+    expect(validateResultRows([['المعرف', 'اسم الطالب', 'الشعبة', 'اللغة العربية'], [7, 'أحمد', 'أ', 80]], ctx).errors).toEqual([]);
+  });
+});

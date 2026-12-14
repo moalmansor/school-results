@@ -142,3 +142,53 @@ describe('groupExams', () => {
     expect(d.rows[0].cells[0].grade).toBe('جيد');
   });
 });
+
+import { subjectFinal, yearFinal } from '../src/lib/calc.js';
+describe('final result', () => {
+  const m = (x) => ({ mark: x });
+  it('follows the yearly formula (example from the school)', () => {
+    // الفصل الأول 50,40,100 → 63.33 ؛ نصف السنة 70 ؛ الفصل الثاني 60,60,60 → 60
+    const r = subjectFinal({ s1: [m(50), m(40), m(100)], mid: m(70), s2: [m(60), m(60), m(60)], final: [m(80)], pass: 50 });
+    expect(r.s1).toBe(63.33);
+    expect(r.yearly).toBe(64.44);
+    expect(r.total).toBe(72.22);
+    expect(r.state).toBe('pass');
+  });
+  it('uses the latest final-exam try that has a mark', () => {
+    const r = subjectFinal({ s1: [m(50)], mid: m(50), s2: [m(50)], final: [m(20), m(70), null], pass: 50 });
+    expect(r.finalExam).toBe(70);
+    expect(r.tryNo).toBe(2);
+    expect(r.total).toBe(60);
+  });
+  it('absent counts as zero; missing part = incomplete', () => {
+    expect(subjectFinal({ s1: [m(60), { absent: true }], mid: m(60), s2: [m(60)], final: [m(60)] }).s1).toBe(30);
+    const r = subjectFinal({ s1: [m(60)], mid: null, s2: [m(60)], final: [m(60)] });
+    expect(r.total).toBe(null);
+    expect(r.state).toBe('missing');
+  });
+  it('overall: pass / complement / fail / incomplete', () => {
+    const ok = { max: 100, pass: 50, s1: [m(80)], mid: m(80), s2: [m(80)], final: [m(80)] };
+    const bad = { max: 100, pass: 50, s1: [m(20)], mid: m(20), s2: [m(20)], final: [m(20)] };
+    expect(yearFinal([ok, ok]).result).toBe('ناجح');
+    expect(yearFinal([ok, bad]).result).toBe('مكمل');
+    expect(yearFinal([bad, bad, bad]).result).toBe('راسب');
+    expect(yearFinal([ok, { ...ok, final: [] }]).result).toBe(null);
+    expect(yearFinal([ok, ok]).percent).toBe(80);
+  });
+});
+
+import { finalFromTerms } from '../src/lib/calc.js';
+describe('finalFromTerms', () => {
+  it('groups exams by part', () => {
+    const sub = (mark) => [{ name: 'التربية الإسلامية', max: 100, pass: 50, mark }];
+    const r = finalFromTerms([
+      { part: 's1', subjects: sub(50) }, { part: 's1', subjects: sub(40) }, { part: 's1', subjects: sub(100) },
+      { part: 'mid', subjects: sub(70) },
+      { part: 's2', subjects: sub(60) }, { part: 's2', subjects: sub(60) }, { part: 's2', subjects: sub(60) },
+      { part: 'final', subjects: sub(80) }, { part: 'final', subjects: sub(null) },
+      { part: null, subjects: sub(5) },
+    ]);
+    expect(r.rows[0].total).toBe(72.22);
+    expect(r.result).toBe('ناجح');
+  });
+});
