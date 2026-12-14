@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { validateStudentRows, validateResultRows, validateSecondRoundRows } from '../src/lib/validate.js';
 
-const H = ['اسم الطالب', 'الصف', 'الشعبة', 'السنة الدراسية', 'رقم الطالب'];
+const H = ['اسم الطالب', 'الصف', 'الشعبة', 'السنة الدراسية', 'رقم الطالب']; // ملف قديم فيه عمود الرقم: يُتجاهل
 const ctx = {
   years: [{ id: 1, name: '2025-2026' }, { id: 2, name: '2026-2027' }],
   currentYearId: 1,
@@ -40,8 +40,8 @@ describe('التحقق من ملف الطلاب', () => {
     const msgs = errors.map((e) => `${e.row}:${e.message}`).join('\n');
     expect(msgs).toContain('3:الطالب "احمد علي" مكرر مع الصف 2');
     expect(msgs).toContain('4:الطالب "سارة احمد" موجود مسبقاً');
-    expect(msgs).toContain('5:رقم الطالب 7 مكرر مع الصف 2');
-    expect(msgs).toContain('6:رقم الطالب 500 موجود مسبقاً');
+    // رقم الطالب في الملف يُتجاهل: النظام يعطي الرقم تلقائياً
+    expect(msgs).not.toContain('رقم الطالب');
   });
 
   it('نفس الاسم في صف مختلف ليس تكراراً', () => {
@@ -142,5 +142,13 @@ describe('results template headers with exam name', () => {
   });
   it('still accepts old templates with subject name only', () => {
     expect(validateResultRows([['المعرف', 'اسم الطالب', 'الشعبة', 'اللغة العربية'], [7, 'أحمد', 'أ', 80]], ctx).errors).toEqual([]);
+  });
+});
+
+describe('رقم الطالب تلقائي', () => {
+  it('لا يأخذ رقم الطالب من الملف', () => {
+    const { valid, errors } = validateStudentRows([H, ['ليلى', '1', '', '', '500']], { years: [{ id: 1, name: '2025-2026' }], currentYearId: 1, sections: [], existing: [] });
+    expect(errors).toEqual([]);
+    expect(valid[0].student_number).toBeUndefined();
   });
 });

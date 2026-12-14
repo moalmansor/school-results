@@ -81,7 +81,7 @@ export function mountStudentsTable(box) {
             <td class="c"><input type="checkbox" data-pick style="width:20px;height:20px"></td>
             <td class="num">${i + 1}</td>
             <td><input type="text" data-f="full_name" value="${esc(e.student.full_name)}" data-orig="${esc(e.student.full_name)}" style="min-width:190px"></td>
-            <td><input type="text" data-f="student_number" class="ltr" value="${esc(e.student.student_number || '')}" data-orig="${esc(e.student.student_number || '')}" style="width:100px"></td>
+            <td class="num" title="يعطيه النظام تلقائياً ولا يمكن تغييره">${esc(e.student.student_number || '—')}</td>
             <td><select data-f="grade" data-orig="${e.grade}" style="width:auto">${options(GRADE_LIST, e.grade)}</select></td>
             <td><select data-f="section" data-orig="${esc(e.section || '')}" style="width:70px"><option value=""></option>${options(
               e.section && !sections.includes(e.section) ? [...sections, e.section] : sections,
@@ -184,13 +184,8 @@ export function mountStudentsTable(box) {
         $('[data-f="full_name"]', tr).classList.add('cell-err');
         return toast('اسم الطالب لا يمكن أن يكون فارغاً', 'error');
       }
-      const number = toWesternDigits(v('student_number')) || null;
-      if (!number && e.student.student_number) {
-        $('[data-f="student_number"]', tr).classList.add('cell-err');
-        return toast('رقم الطالب لا يمكن أن يكون فارغاً. يمكنك تغييره إلى رقم آخر غير مكرر.', 'error');
-      }
-      const s = { full_name: name, student_number: number, status: v('status') };
-      if (s.full_name !== e.student.full_name || s.student_number !== (e.student.student_number || null) || s.status !== e.student.status)
+      const s = { full_name: name, status: v('status') };
+      if (s.full_name !== e.student.full_name || s.status !== e.student.status)
         studentUpdates.push({ e, s });
       const en = { grade: Number(v('grade')), section: v('section') || null };
       if (en.grade !== e.grade || en.section !== (e.section || null)) enrollmentUpdates.push({ e, en });

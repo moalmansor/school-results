@@ -9,21 +9,16 @@ import { mountStudentsTable } from './studentsTable.js';
 
 async function loadExisting() {
   const rows = await fetchAll(() =>
-    supabase.from('enrollments').select('year_id, grade, student:students!inner(full_name, student_number)').order('id'),
+    supabase.from('enrollments').select('year_id, grade, student:students!inner(full_name)').order('id'),
   );
-  const existing = rows.map((r) => ({ full_name: r.student.full_name, student_number: r.student.student_number, year_id: r.year_id, grade: r.grade }));
-  // أرقام الطلاب غير المسجلين في أي سنة
-  const nums = await fetchAll(() => supabase.from('students').select('student_number').not('student_number', 'is', null).order('id'));
-  for (const n of nums) existing.push({ full_name: '', student_number: n.student_number, year_id: -1, grade: -1 });
-  return existing;
+  return rows.map((r) => ({ full_name: r.student.full_name, year_id: r.year_id, grade: r.grade }));
 }
 
 async function saveStudents(rows) {
   const codes = await uniqueCodes(rows.length);
   const payload = rows.map((r, i) => ({
     full_name: r.full_name,
-    student_number: r.student_number,
-    code: codes[i],
+    code: codes[i], // رقم الطالب يعطيه النظام تلقائياً
     year_id: r.year_id,
     grade: r.grade,
     section: r.section,
@@ -67,10 +62,9 @@ export async function render(el) {
         <div class="field"><label>الصف</label><select id="m-grade">${options(GRADES.map((g) => ({ id: g, name: gradeName(g) })), 1)}</select></div>
         <div class="field"><label>الشعبة</label><select id="m-section"><option value="">بدون</option>${options(sections, '')}</select></div>
         <div class="field"><label>السنة الدراسية</label><select id="m-year">${options(ref.years, ref.currentYear?.id)}</select></div>
-        <div class="field"><label>رقم الطالب (يُعطى تلقائياً إذا تُرك فارغاً)</label><input id="m-number" type="text" class="ltr"></div>
         <div class="field"><button class="btn" id="m-add">➕ إضافة</button></div>
       </div>
-      <p class="muted small">لتعديل بيانات طالب أو حالته أو رمزه أو حذفه استخدم "قائمة الطلاب" أعلاه.</p>
+      <p class="muted small">رقم الطالب يعطيه النظام تلقائياً لكل طالب جديد ولا يمكن تغييره. لتعديل بيانات طالب أو حالته أو رمزه أو حذفه استخدم "قائمة الطلاب" أعلاه.</p>
     </section>`;
 
   const table = mountStudentsTable($('#students-table'));
@@ -97,10 +91,10 @@ export async function render(el) {
       }
       const preview = valid
         .slice(0, 30)
-        .map((r) => `<tr><td class="num">${r.row}</td><td>${esc(r.full_name)}</td><td>${esc(gradeName(r.grade))}</td><td>${esc(r.section || '')}</td><td class="num">${esc(r.year_name)}</td><td class="num">${esc(r.student_number || '')}</td></tr>`)
+        .map((r) => `<tr><td class="num">${r.row}</td><td>${esc(r.full_name)}</td><td>${esc(gradeName(r.grade))}</td><td>${esc(r.section || '')}</td><td class="num">${esc(r.year_name)}</td></tr>`)
         .join('');
-      report.innerHTML = `<div class="alert alert-ok">✅ الملف سليم: ${valid.length} طالب جاهز للحفظ.</div>
-        <div class="table-wrap"><table class="table"><thead><tr><th>الصف</th><th>الاسم</th><th>الصف الدراسي</th><th>الشعبة</th><th>السنة</th><th>رقم الطالب</th></tr></thead><tbody>${preview}</tbody></table></div>
+      report.innerHTML = `<div class="alert alert-ok">✅ الملف سليم: ${valid.length} طالب جاهز للحفظ. سيعطي النظام كل طالب رقماً ورمزاً تلقائياً.</div>
+        <div class="table-wrap"><table class="table"><thead><tr><th>الصف</th><th>الاسم</th><th>الصف الدراسي</th><th>الشعبة</th><th>السنة</th></tr></thead><tbody>${preview}</tbody></table></div>
         ${valid.length > 30 ? `<p class="muted">… و ${valid.length - 30} طالب آخر</p>` : ''}
         <div class="actions" style="margin-top:.8rem"><button class="btn btn-lg" id="confirm">💾 حفظ ${valid.length} طالب وتوليد الرموز</button></div>`;
       $('#confirm').onclick = (e) =>
@@ -123,10 +117,10 @@ export async function render(el) {
   $('#m-add').onclick = (e) =>
     busy(e.currentTarget, async () => {
       const year = ref.years.find((y) => y.id === Number($('#m-year').value));
-      const row = ['', $('#m-name').value, $('#m-grade').value, $('#m-section').value, year?.name || '', $('#m-number').value];
+      const row = ['', $('#m-name').value, $('#m-grade').value, $('#m-section').value, year?.name || ''];
       const existing = await loadExisting();
       const { valid, errors } = validateStudentRows(
-        [['', 'اسم الطالب', 'الصف', 'الشعبة', 'السنة الدراسية', 'رقم الطالب'], row],
+        [['', 'اسم الطالب', 'الصف', 'الشعبة', 'السنة الدراسية'], row],
         { years: ref.years, currentYearId: ref.currentYear?.id, sections, existing },
       );
       if (errors.length) return toast(errors.map((x) => x.message).join(' — '), 'error', 6000);
@@ -135,7 +129,6 @@ export async function render(el) {
         toast(`تمت إضافة ${valid[0].full_name}`);
         table.reload();
         $('#m-name').value = '';
-        $('#m-number').value = '';
       } catch (err) {
         toast(errorText(err), 'error');
       }
