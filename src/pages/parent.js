@@ -251,6 +251,9 @@ function groupCard(name, allTerms) {
   if (!terms.length) terms = allTerms.slice(0, 1);
   const g = groupExams(terms, withAverage);
   const numeric = g.mode === 'numeric';
+  // إذا كانت كل المواد من نفس الدرجة العظمى نكتبها مرة واحدة بدل عمود كامل
+  const maxes = [...new Set(g.rows.map((r) => Number(r.max)).filter((x) => Number.isFinite(x)))];
+  const maxCol = numeric && maxes.length > 1;
   const cell = (c) => {
     if (!c) return '—';
     if (c.absent) return 'غائب';
@@ -262,19 +265,20 @@ function groupCard(name, allTerms) {
   const last = [...terms].reverse();
   const days = last.find((t) => t.days_absent !== null && t.days_absent !== undefined)?.days_absent;
   const notes = terms.filter((t) => t.teacher_note);
-  return `<section class="card term-card">
+  return `<section class="card term-card compact-card">
     <h3><span>📘 ${esc(name)}</span></h3>
     <div class="table-wrap"><table class="table">
       <thead><tr><th>المادة</th>${terms.map((t) => `<th class="c">${esc(t.label || t.name)}</th>`).join('')}
-        ${g.showAverage ? '<th class="c">المعدل</th>' : ''}${numeric ? '<th class="c">الدرجة العظمى</th>' : ''}</tr></thead>
+        ${g.showAverage ? '<th class="c">المعدل</th>' : ''}${maxCol ? '<th class="c">الدرجة العظمى</th>' : ''}</tr></thead>
       <tbody>${g.rows
         .map(
           (r) => `<tr><td>${esc(r.name)}</td>${r.cells.map((c) => `<td class="c num">${cell(c)}</td>`).join('')}
           ${g.showAverage ? `<td class="c num"><strong>${r.average === null ? '—' : fmtNum(r.average)}</strong></td>` : ''}
-          ${numeric ? `<td class="c num">${r.max === null || r.max === undefined ? '' : fmtNum(r.max)}</td>` : ''}</tr>`,
+          ${maxCol ? `<td class="c num">${r.max === null || r.max === undefined ? '' : fmtNum(r.max)}</td>` : ''}</tr>`,
         )
         .join('')}</tbody></table></div>
-    ${g.showAverage ? `<p class="muted small" style="margin:.5rem 0 0">المعدل = متوسط درجات الامتحانات المنشورة لكل مادة (الغائب يُحسب صفراً).</p>` : ''}
+    ${numeric && maxes.length === 1 ? `<p class="muted small" style="margin:.5rem 0 0">الدرجة العظمى لكل مادة: ${fmtNum(maxes[0])}</p>` : ''}
+    ${g.showAverage ? `<p class="muted small" style="margin:.3rem 0 0">المعدل = متوسط درجات الامتحانات المنشورة لكل مادة (الغائب يُحسب صفراً).</p>` : ''}
     ${days !== undefined && days !== null ? `<div class="summary"><div><div class="l">أيام الغياب</div><div class="v num">${fmtNum(days)}</div></div></div>` : ''}
     ${notes.map((t) => `<div class="note-box"><strong>ملاحظة المعلم${notes.length > 1 ? ` (${esc(t.label || t.name)})` : ''}:</strong> ${esc(t.teacher_note)}</div>`).join('')}
     ${dates}
